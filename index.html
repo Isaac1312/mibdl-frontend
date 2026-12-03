@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MiBDL – Mi Base de Datos de Libros</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!--Encabezado-->
+  <header class="topbar">
+    <h1>MiBDL</h1>
+    <span id="usuario-actual" class="muted">Sin usuario</span>
+  </header>
+
+  <!--Menú de pestañas-->
+  <nav class="tabs">
+    <button class="tab active" data-tab="catalogo">Catálogo</button>
+    <button class="tab" data-tab="lista">Mi lista</button>
+    <button class="tab" data-tab="lecturas">Mis lecturas</button>
+    <button class="tab" data-tab="estadisticas">Estadísticas</button>
+    <button class="tab" data-tab="log">Log</button>
+  </nav>
+
+  <main>
+    <!--Una sección por pantalla, solo una se ve a la vez-->
+    <section id="tab-catalogo" class="panel">
+      <h2>Catálogo</h2>
+      <p class="muted">Aquí irá la lista de libros.</p>
+
+      <!--Prueba de conexión con el backend-->
+      <div class="card">
+        <h3>Prueba de conexión</h3>
+        <button id="btn-probar">Cargar formatos</button>
+        <ul id="lista-formatos"></ul>
+      </div>
+    </section>
+
+    <section id="tab-lista" class="panel hidden">
+      <h2>Mi lista por leer</h2>
+      <p class="muted">Aquí irán los libros pendientes.</p>
+    </section>
+
+    <section id="tab-lecturas" class="panel hidden">
+      <h2>Mis lecturas</h2>
+      <p class="muted">Aquí irá el progreso de cada lectura.</p>
+    </section>
+
+    <section id="tab-estadisticas" class="panel hidden">
+      <h2>Estadísticas</h2>
+      <p class="muted">Aquí irán las páginas leídas por mes.</p>
+    </section>
+
+    <section id="tab-log" class="panel hidden">
+      <h2>Log de peticiones</h2>
+      <p class="muted">Cada llamada al backend</p>
+      <button id="btn-limpiar-log">Limpiar</button>
+      <div id="log" class="log"></div>
+    </section>
+  </main>
+
+  <!--Mensajes cortos que aparecen unos segundos-->
+  <div id="toast" class="toast hidden"></div>
+
+  <!--las llamadas al backend, después app.js -->
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

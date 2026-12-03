@@ -1,0 +1,146 @@
+/* ---------- Colores y medidas que se reusan en todo el archivo ---------- */
+:root {
+  --fondo: #f6f4ef;
+  --tarjeta: #ffffff;
+  --texto: #2b2a28;
+  --suave: #6b6862;
+  --borde: #ddd8cf;
+  --principal: #3d5a80;
+  --principal-claro: #e3eaf3;
+  --exito: #2e7d4f;
+  --error: #b3261e;
+  --radio: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--fondo);
+  color: var(--texto);
+}
+
+/* ---------- Encabezado ---------- */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: var(--principal);
+  color: #fff;
+}
+.topbar h1 { margin: 0; font-size: 1.4rem; }
+.topbar .muted { color: #dfe6ef; }
+
+/* ---------- Pestañas ---------- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 24px;
+  background: var(--tarjeta);
+  border-bottom: 1px solid var(--borde);
+  overflow-x: auto;
+}
+.tab {
+  border: none;
+  background: none;
+  padding: 14px 16px;
+  font-size: 0.95rem;
+  color: var(--suave);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+}
+.tab:hover { color: var(--texto); background: none; }
+.tab.active { color: var(--principal); border-bottom-color: var(--principal); font-weight: 600; }
+
+/* ---------- Contenido ---------- */
+main { max-width: 1000px; margin: 0 auto; padding: 24px; }
+.panel h2 { margin-top: 0; }
+.hidden { display: none !important; }
+.muted { color: var(--suave); }
+
+.card {
+  background: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.card h3 { margin-top: 0; }
+
+/* Cuadrícula de tarjetas (catálogo, lecturas) */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+/* ---------- Botones y formularios ---------- */
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border: 1px solid var(--principal);
+  border-radius: 8px;
+  background: var(--principal);
+  color: #fff;
+  cursor: pointer;
+}
+button:hover { opacity: 0.9; }
+button.secundario { background: var(--tarjeta); color: var(--principal); }
+button.peligro { background: var(--tarjeta); color: var(--error); border-color: var(--error); }
+
+input, select {
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+/* ---------- Detalles para las pantallas ---------- */
+.etiqueta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--principal-claro);
+  color: var(--principal);
+  font-size: 0.8rem;
+}
+
+/* Barra de progreso de lectura */
+.progreso { height: 8px; background: var(--principal-claro); border-radius: 999px; overflow: hidden; }
+.progreso > span { display: block; height: 100%; background: var(--principal); }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--borde); }
+
+/* ---------- Log de peticiones ---------- */
+.log {
+  margin-top: 12px;
+  background: #1f2328;
+  color: #e6e6e6;
+  border-radius: var(--radio);
+  padding: 12px;
+  font-family: Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  max-height: 500px;
+  overflow-y: auto;
+}
+.log-entry { padding: 6px 0; border-bottom: 1px solid #333; }
+.log .ok { color: #7ee2a8; }
+.log .err { color: #ff8a80; }
+
+/* ---------- Mensaje flotante (toast) ---------- */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--exito);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.toast.error { background: var(--error); }
