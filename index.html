@@ -3,67 +3,451 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MiBDL – Mi Base de Datos de Libros</title>
+  <title>MiBDL</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <!-- Fondo de estrellas (js/estrellas.js) -->
+  <canvas id="estrellas"></canvas>
 
-  <!--Encabezado-->
-  <header class="topbar">
-    <h1>MiBDL</h1>
-    <span id="usuario-actual" class="muted">Sin usuario</span>
-  </header>
+  <!-- Acceso -->
+  <section id="acceso" class="acceso">
+    <div class="acceso-card">
+      <h1 class="acceso-titulo"><img src="img/logo2-512.png" alt="MiBDL" class="acceso-logo"></h1>
+      <p class="acceso-frase">Tu biblioteca personal, entre las estrellas</p>
 
-  <!--Menú de pestañas-->
-  <nav class="tabs">
-    <button class="tab active" data-tab="catalogo">Catálogo</button>
-    <button class="tab" data-tab="lista">Mi lista</button>
-    <button class="tab" data-tab="lecturas">Mis lecturas</button>
-    <button class="tab" data-tab="estadisticas">Estadísticas</button>
-    <button class="tab" data-tab="log">Log</button>
-  </nav>
+      <!-- Iniciar sesión -->
+      <form id="form-login" novalidate>
+        <h2 class="acceso-subtitulo">Iniciar sesión</h2>
+        <div class="campo">
+          <label for="login-usuario">Usuario</label>
+          <input id="login-usuario" autocomplete="username">
+        </div>
+        <div class="campo">
+          <label for="login-contrasena">Contraseña</label>
+          <div class="con-boton">
+            <input id="login-contrasena" type="password" autocomplete="current-password">
+            <button type="button" class="ver-contrasena" data-para="login-contrasena">Mostrar</button>
+          </div>
+        </div>
+        <button type="submit">Entrar</button>
+        <p id="login-error" class="acceso-error"></p>
+        <p class="acceso-cambio">¿No tienes cuenta? <a href="#" id="ir-registro">Regístrate</a></p>
+      </form>
 
-  <main>
-    <!--Una sección por pantalla, solo una se ve a la vez-->
-    <section id="tab-catalogo" class="panel">
-      <h2>Catálogo</h2>
-      <p class="muted">Aquí irá la lista de libros.</p>
+      <!-- Registrarse -->
+      <form id="form-registro" class="hidden" novalidate>
+        <h2 class="acceso-subtitulo">Crear cuenta</h2>
+        <div class="campo">
+          <label for="reg-usuario">Nombre de usuario</label>
+          <input id="reg-usuario" autocomplete="username">
+        </div>
+        <div class="fila">
+          <div class="campo">
+            <label for="reg-nombre">Nombre</label>
+            <input id="reg-nombre" autocomplete="given-name">
+          </div>
+          <div class="campo">
+            <label for="reg-apellidos">Apellidos</label>
+            <input id="reg-apellidos" autocomplete="family-name">
+          </div>
+        </div>
+        <div class="campo">
+          <label for="reg-correo">Correo</label>
+          <input id="reg-correo" type="email" autocomplete="email">
+        </div>
+        <div class="campo">
+          <label for="reg-contrasena">Contraseña</label>
+          <div class="con-boton">
+            <input id="reg-contrasena" type="password" autocomplete="new-password">
+            <button type="button" class="ver-contrasena" data-para="reg-contrasena">Mostrar</button>
+          </div>
+        </div>
+        <button type="submit">Crear cuenta</button>
+        <p id="registro-error" class="acceso-error"></p>
+        <p class="acceso-cambio">¿Ya tienes cuenta? <a href="#" id="ir-login">Inicia sesión</a></p>
+      </form>
+    </div>
+  </section>
 
-      <!--Prueba de conexión con el backend-->
-      <div class="card">
-        <h3>Prueba de conexión</h3>
-        <button id="btn-probar">Cargar formatos</button>
-        <ul id="lista-formatos"></ul>
+  <!-- App (oculta hasta iniciar sesión) -->
+  <div id="app" class="hidden">
+
+    <header class="topbar">
+      <div class="marca">
+        <!-- Menú: luna con una casa -->
+        <button id="btn-menu" class="btn-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu">
+          <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+            <defs>
+              <mask id="mascara-luna">
+                <rect width="32" height="32" fill="white"/>
+                <circle cx="21" cy="11" r="10" fill="black"/>
+              </mask>
+            </defs>
+            <circle cx="16" cy="16" r="13" fill="currentColor" mask="url(#mascara-luna)"/>
+            <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M16.5 14 L20 10.5 L23.5 14"/>
+              <path d="M17.5 13.2 V18.5 H22.5 V13.2"/>
+              <path d="M19.2 18.5 V16 H20.8 V18.5"/>
+            </g>
+          </svg>
+        </button>
+        <span class="marca-nombre">MiBDL</span>
+        <span id="usuario-actual" class="usuario-actual"></span>
+        <span id="etiqueta-autor" class="etiqueta-autor hidden">Autor</span>
       </div>
-    </section>
+      <span id="titulo-barra" class="titulo-barra" aria-hidden="true"></span>
+      <div class="usuario">
+        <button id="btn-salir" class="secundario">Salir</button>
+      </div>
+    </header>
 
-    <section id="tab-lista" class="panel hidden">
-      <h2>Mi lista por leer</h2>
-      <p class="muted">Aquí irán los libros pendientes.</p>
-    </section>
+    <div id="menu-fondo" class="menu-fondo hidden"></div>
+    <nav id="menu" class="menu" aria-label="Menú principal">
+      <p class="menu-titulo">Navegación</p>
+      <button class="menu-item activo" data-pantalla="inicio">Inicio</button>
+      <button class="menu-item" data-pantalla="catalogo">Catálogo</button>
+      <button class="menu-item" data-pantalla="lista">Mi lista por leer</button>
+      <button class="menu-item" data-pantalla="lecturas">Mis lecturas</button>
+      <button class="menu-item" data-pantalla="estadisticas">Estadísticas</button>
+    </nav>
 
-    <section id="tab-lecturas" class="panel hidden">
-      <h2>Mis lecturas</h2>
-      <p class="muted">Aquí irá el progreso de cada lectura.</p>
-    </section>
+    <main>
+      <section id="pantalla-inicio" class="pantalla">
+        <h2>Hola, <span id="inicio-nombre"></span></h2>
+        <p class="muted">Abre el menú con la luna para moverte por tu biblioteca.</p>
 
-    <section id="tab-estadisticas" class="panel hidden">
-      <h2>Estadísticas</h2>
-      <p class="muted">Aquí irán las páginas leídas por mes.</p>
-    </section>
+        <div id="inicio-autor"></div>
+      </section>
 
-    <section id="tab-log" class="panel hidden">
-      <h2>Log de peticiones</h2>
-      <p class="muted">Cada llamada al backend</p>
-      <button id="btn-limpiar-log">Limpiar</button>
-      <div id="log" class="log"></div>
-    </section>
-  </main>
+      <section id="pantalla-catalogo" class="pantalla hidden">
+        <h2>Catálogo</h2>
+        <p id="catalogo-resumen" class="muted"></p>
 
-  <!--Mensajes cortos que aparecen unos segundos-->
+        <div class="catalogo-controles">
+          <div class="buscador-caja">
+            <input id="catalogo-buscar" type="search" placeholder="Buscar por título, autor o saga" aria-label="Buscar por título, autor o saga" autocomplete="off">
+            <div id="catalogo-filtros" class="segmentado segmentado-pegado" role="group" aria-label="Filtrar por tipo"></div>
+          </div>
+          <div class="filtros-extra">
+            <div class="campo-filtro">
+              <label for="catalogo-saga">Saga</label>
+              <select id="catalogo-saga"></select>
+            </div>
+            <div class="campo-filtro">
+              <label for="catalogo-genero">Género</label>
+              <select id="catalogo-genero"></select>
+            </div>
+            <button type="button" id="catalogo-limpiar" class="secundario hidden">Quitar filtros</button>
+          </div>
+        </div>
+
+        <div id="saga-info" class="saga-info hidden">
+          <h3 id="saga-info-nombre"></h3>
+          <p id="saga-info-descripcion"></p>
+          <p id="saga-info-detalle" class="saga-info-detalle"></p>
+        </div>
+
+        <div id="catalogo-libros" class="catalogo-grid"></div>
+        <p id="catalogo-vacio" class="lista-vacia hidden">No encontramos libros con esa búsqueda.</p>
+      </section>
+
+      <section id="pantalla-lista" class="pantalla hidden">
+        <h2>Mi lista por leer</h2>
+        <p id="lista-resumen" class="muted"></p>
+
+        <ul id="lista-libros" class="lista-libros"></ul>
+        <p id="lista-vacia" class="lista-vacia hidden">Tu lista está vacía. Agrega un libro abajo.</p>
+
+        <form id="form-agregar-lista" class="card agregar-lista">
+          <h3>Agregar libro</h3>
+          <div class="agregar-campos">
+            <div class="campo">
+              <label for="agregar-libro">Libro</label>
+              <select id="agregar-libro"></select>
+            </div>
+            <div class="campo campo-prioridad">
+              <label id="prioridad-etiqueta">Prioridad</label>
+              <div id="lista-prioridad"></div>
+            </div>
+            <button type="submit">Agregar</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="pantalla-lecturas" class="pantalla hidden">
+        <h2>Mis lecturas</h2>
+        <p id="lecturas-resumen" class="muted"></p>
+
+        <div class="lecturas-controles">
+          <div id="lecturas-filtros" class="segmentado" role="group" aria-label="Filtrar por estado"></div>
+          <button type="button" id="btn-empezar">Empezar un libro</button>
+        </div>
+
+        <div id="lecturas-lista" class="lecturas-grid"></div>
+        <p id="lecturas-vacio" class="lista-vacia hidden"></p>
+      </section>
+
+      <section id="pantalla-estadisticas" class="pantalla hidden">
+        <h2>Estadísticas</h2>
+        <p id="estad-resumen" class="muted"></p>
+
+        <div id="estad-numeros" class="estad-numeros"></div>
+
+        <!-- Páginas por mes (vw_paginas_por_mes) -->
+        <div class="estad-tarjeta">
+          <div class="estad-cabecera">
+            <h3>Páginas leídas por mes</h3>
+            <div id="estad-anios" class="segmentado segmentado-chico" role="group" aria-label="Elegir año"></div>
+          </div>
+          <div id="estad-meses" class="grafico-meses"></div>
+          <details class="estad-tabla">
+            <summary>Ver como tabla</summary>
+            <div id="estad-tabla-meses"></div>
+          </details>
+        </div>
+
+        <div class="estad-dos">
+          <div class="estad-tarjeta">
+            <h3>Por formato</h3>
+            <div id="estad-formatos" class="grafico-barras"></div>
+          </div>
+          <div class="estad-tarjeta">
+            <h3>Por género</h3>
+            <div id="estad-generos" class="grafico-barras"></div>
+          </div>
+        </div>
+
+        <div id="estad-tooltip" class="estad-tooltip hidden" role="tooltip"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Ventanita: agregar a mi lista -->
+  <dialog id="dialogo-agregar" class="dialogo" aria-labelledby="dialogo-titulo">
+    <form id="form-dialogo-agregar">
+      <h3 id="dialogo-titulo">Agregar a mi lista</h3>
+      <p id="dialogo-libro" class="dialogo-libro"></p>
+      <div class="campo">
+        <label id="dialogo-prioridad-etiqueta">Prioridad</label>
+        <div id="dialogo-prioridad"></div>
+      </div>
+      <p id="dialogo-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" id="dialogo-cancelar" class="secundario">Cancelar</button>
+        <button type="submit">Agregar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: registrar sesión -->
+  <dialog id="dialogo-sesion" class="dialogo" aria-labelledby="sesion-titulo">
+    <form id="form-sesion" novalidate>
+      <h3 id="sesion-titulo">Registrar sesión</h3>
+      <p id="sesion-libro" class="dialogo-libro"></p>
+      <p id="sesion-ayuda" class="dialogo-ayuda"></p>
+      <div class="fila">
+        <div class="campo">
+          <label for="sesion-fecha">Fecha</label>
+          <input id="sesion-fecha" type="date">
+        </div>
+        <div class="campo">
+          <label for="sesion-minutos">Minutos</label>
+          <input id="sesion-minutos" type="number" min="1" step="1" placeholder="45">
+        </div>
+      </div>
+      <div class="fila">
+        <div class="campo">
+          <label for="sesion-pag-inicio">Página inicial</label>
+          <input id="sesion-pag-inicio" type="number" min="1" step="1">
+        </div>
+        <div class="campo">
+          <label for="sesion-pag-fin">Página final</label>
+          <input id="sesion-pag-fin" type="number" min="1" step="1">
+        </div>
+        <div class="campo">
+          <label for="sesion-capitulo">Capítulo (opcional)</label>
+          <input id="sesion-capitulo" type="number" min="1" step="1">
+        </div>
+      </div>
+      <p id="sesion-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Guardar sesión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: terminar y calificar -->
+  <dialog id="dialogo-terminar" class="dialogo" aria-labelledby="terminar-titulo">
+    <form id="form-terminar">
+      <h3 id="terminar-titulo">Terminar libro</h3>
+      <p id="terminar-libro" class="dialogo-libro"></p>
+      <p id="terminar-ayuda" class="dialogo-ayuda"></p>
+      <div class="campo">
+        <label id="terminar-calificacion-etiqueta">¿Qué te pareció?</label>
+        <div id="terminar-estrellas"></div>
+      </div>
+      <p id="terminar-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Terminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: empezar un libro -->
+  <dialog id="dialogo-empezar" class="dialogo" aria-labelledby="empezar-titulo">
+    <form id="form-empezar">
+      <h3 id="empezar-titulo">Empezar un libro</h3>
+      <div class="campo">
+        <label for="empezar-libro">Libro</label>
+        <select id="empezar-libro"></select>
+      </div>
+      <div class="campo">
+        <label for="empezar-version">Edición</label>
+        <select id="empezar-version"></select>
+      </div>
+      <div class="campo">
+        <label for="empezar-formato">Formato</label>
+        <select id="empezar-formato"></select>
+      </div>
+      <p id="empezar-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Empezar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: volverse autor -->
+  <dialog id="dialogo-autor" class="dialogo" aria-labelledby="autor-titulo">
+    <form id="form-autor" novalidate>
+      <h3 id="autor-titulo">Conviértete en autor</h3>
+      <p class="dialogo-libro">Tu nombre de autor</p>
+      <p class="dialogo-ayuda">Así aparecerás en el catálogo, en cada libro que publiques.</p>
+      <div class="fila">
+        <div class="campo">
+          <label for="autor-nombre">Nombre</label>
+          <input id="autor-nombre" maxlength="80" autocomplete="given-name">
+        </div>
+        <div class="campo">
+          <label for="autor-apellidos">Apellidos</label>
+          <input id="autor-apellidos" maxlength="80" autocomplete="family-name">
+        </div>
+      </div>
+      <label class="casilla">
+        <input id="autor-confirmo" type="checkbox">
+        <span>Confirmo que soy el autor de los libros que publique.</span>
+      </label>
+      <p id="autor-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Convertirme en autor</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: subir un libro -->
+  <dialog id="dialogo-publicar" class="dialogo dialogo-grande" aria-labelledby="publicar-titulo">
+    <form id="form-publicar" novalidate>
+      <h3 id="publicar-titulo">Subir un libro</h3>
+      <p id="publicar-autor" class="dialogo-ayuda publicar-autor"></p>
+
+      <p class="dialogo-seccion">El libro</p>
+      <div class="campo">
+        <label for="publicar-titulo-libro">Título</label>
+        <input id="publicar-titulo-libro" maxlength="200">
+      </div>
+      <div class="fila">
+        <div class="campo">
+          <label for="publicar-tipo">Tipo</label>
+          <select id="publicar-tipo"></select>
+        </div>
+        <div class="campo">
+          <label for="publicar-fecha">Fecha de publicación</label>
+          <input id="publicar-fecha" type="date">
+        </div>
+        <div class="campo">
+          <label for="publicar-capitulos">Capítulos (opcional)</label>
+          <input id="publicar-capitulos" type="number" min="1" step="1">
+        </div>
+      </div>
+      <div class="campo">
+        <label id="publicar-generos-etiqueta">Géneros (toca los que tenga)</label>
+        <div id="publicar-generos" class="chips" role="group" aria-labelledby="publicar-generos-etiqueta"></div>
+      </div>
+      <div class="fila">
+        <div class="campo">
+          <label for="publicar-saga">Saga (opcional)</label>
+          <select id="publicar-saga"></select>
+        </div>
+        <div class="campo">
+          <label for="publicar-volumen">Volumen</label>
+          <input id="publicar-volumen" type="number" min="1" step="1" disabled>
+        </div>
+      </div>
+
+      <p class="dialogo-seccion">Primera edición</p>
+      <div class="fila">
+        <div class="campo">
+          <label for="publicar-editorial">Editorial (opcional)</label>
+          <input id="publicar-editorial" maxlength="100">
+        </div>
+        <div class="campo">
+          <label for="publicar-fecha-edicion">Fecha de la edición</label>
+          <input id="publicar-fecha-edicion" type="date">
+        </div>
+        <div class="campo">
+          <label for="publicar-paginas">Páginas</label>
+          <input id="publicar-paginas" type="number" min="1" step="1">
+        </div>
+      </div>
+
+      <p id="publicar-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Publicar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: cambiar alias -->
+  <dialog id="dialogo-alias" class="dialogo" aria-labelledby="alias-titulo">
+    <form id="form-alias" novalidate>
+      <h3 id="alias-titulo">Cambiar alias de autor</h3>
+      <p class="dialogo-ayuda">Es el nombre con el que apareces en el catálogo y en cada libro que publicas. Puede ser tu nombre real o un seudónimo.</p>
+      <div class="campo">
+        <label for="alias-nuevo">Alias</label>
+        <input id="alias-nuevo" maxlength="80">
+      </div>
+      <p id="alias-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Guardar alias</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: quitar un libro publicado -->
+  <dialog id="dialogo-quitar-libro" class="dialogo" aria-labelledby="quitar-libro-titulo">
+    <form id="form-quitar-libro">
+      <h3 id="quitar-libro-titulo">Quitar libro</h3>
+      <p id="quitar-libro-nombre" class="dialogo-libro"></p>
+      <p id="quitar-libro-ayuda" class="dialogo-ayuda"></p>
+      <p id="quitar-libro-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="peligro">Quitar</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast hidden"></div>
 
-  <!--las llamadas al backend, después app.js -->
+  <!-- El orden importa: app.js usa api.js -->
+  <script src="js/estrellas.js"></script>
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
 </body>
