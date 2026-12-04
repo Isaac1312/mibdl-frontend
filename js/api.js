@@ -112,15 +112,23 @@ const Api = (() => {
     return datos;
   }
 
-  // Modo ejemplo: true = uso datos de ejemplo guardados en el navegador porque el endpoint todavía no existe;
-  // false = llamo al backend real. Cuando suban un endpoint, cambio su línea a false.
+  // Modo ejemplo: true = uso datos de ejemplo guardados en el navegador (sirve para probar sin backend);
+  // false = llamo al backend real.
   const MODO_EJEMPLO = {
-    auth: true,   // POST /auth/login y POST /usuarios
-    libros: true,   // GET /libros
-    sagas: true,   // GET /sagas
-    lecturas: true,   // progreso y sesion_lectura
-    autores: true,   // autor y libros publicados
+    auth: false,
+    libros: false,
+    sagas: false,
+    lecturas: false,
+    autores: false,
   };
+
+  // El backend devuelve "id" y los tipos en minúscula; aquí los paso a los nombres que usan las pantallas
+  const NOMBRE_TIPO = { novela: 'Novela', comic: 'Cómic', manga: 'Manga', ensayo: 'Ensayo' };
+  const nombreTipo = (t) => NOMBRE_TIPO[t] || (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const ordenTipo = (nombre) => { const i = Object.values(NOMBRE_TIPO).indexOf(nombre); return i < 0 ? 99 : i; };
+  const aUsuario = ({ id, ...u }) => ({ usuarioId: id, ...u });
+  const aLibro = ({ id, tipo, ...l }) => ({ ...l, libroId: id, tipo: nombreTipo(tipo) });
+  const aAutor = ({ id, ...a }) => ({ autorId: id, ...a });
 
   // Los 6 usuarios de datos.sql, con los mismos ids
   const USUARIOS_EJEMPLO = [
@@ -156,10 +164,10 @@ const Api = (() => {
       if (!usuario) throw new ErrorApi(MENSAJES.credenciales, 401);
       return sinContrasena(usuario);
     }
-    return pedir('POST', '/auth/login', { nombreUsuario, contrasena }, {
+    return aUsuario(await pedir('POST', '/usuarios/login', { nombreUsuario, contrasena }, {
       401: MENSAJES.credenciales,
       400: MENSAJES.faltanCredenciales,
-    });
+    }));
   }
 
   async function registrar(datos) {
@@ -178,17 +186,14 @@ const Api = (() => {
       guardarRegistrados([...leerRegistrados(), nuevo]);
       return sinContrasena(nuevo);
     }
-    return pedir('POST', '/usuarios', datos, {
+    return aUsuario(await pedir('POST', '/usuarios', datos, {
       409: MENSAJES.usuarioYaExiste,
       400: MENSAJES.faltanCamposRegistro,
-    });
+    }));
   }
 
-  // Libros y sagas
-  // Endpoints que espero del backend:
-  // GET /libros → [{ libroId, titulo, fechaPublicacion, tipo, autores, generos, sagaId, saga, volumen }]
-  //   generos = libro_genero ∪ saga_genero, en una sola consulta. Solo libros que tienen autor.
-  // GET /sagas → [{ sagaId, nombre, descripcion, generos }]
+  // Libros y sagas: GET /libros y GET /sagas.
+  // Los géneros de cada libro ya vienen unidos (libro_genero ∪ saga_genero).
   // Los 5 libros de datos.sql, con los mismos ids que en la base de datos
   const LIBROS_EJEMPLO = [
     { libroId: 1, titulo: 'Harry Potter y la piedra filosofal', fechaPublicacion: '1997-06-26', tipo: 'Novela',
@@ -213,7 +218,7 @@ const Api = (() => {
       await esperar(150);
       return SAGAS_EJEMPLO.map((saga) => ({ ...saga, generos: [...saga.generos] }));
     }
-    return pedir('GET', '/sagas');
+    return (await pedir('GET', '/sagas')).map(({ id, ...saga }) => ({ ...saga, sagaId: id }));
   }
 
   async function listarLibros() {
@@ -223,16 +228,10 @@ const Api = (() => {
         .filter((libro) => !libro.retirado)   // los retirados no salen en el catálogo
         .map((libro) => ({ ...libro, autores: [...libro.autores], generos: [...libro.generos] }));
     }
-    return pedir('GET', '/libros');
+    return (await pedir('GET', '/libros')).map(aLibro);
   }
 
-  // Mis lecturas
-  // Endpoints que espero del backend:
-  // GET /usuarios/{id}/lecturas → lecturas de vw_progreso_lectura, cada una con sus sesiones
-  // GET /libros/{id}/versiones → [{ versionId, editorial, fechaEdicion, totalPaginas }]
-  // POST /usuarios/{id}/lecturas { versionId, formatoId } → 201 | 409
-  // PATCH /lecturas/{id} { estado, calificacion } → 200
-  // POST /lecturas/{id}/sesiones { fecha, paginaInicio, paginaFin, capituloAlcanzado, minutos } → 201 | 400
+  // Mis lecturas: /usuarios/{id}/progresos (vista vw_progreso_lectura) y sus sesiones.
 
   const VERSIONES_EJEMPLO = [
     { versionId: 1, libroId: 1, editorial: 'Bloomsbury', fechaEdicion: '1997-06-26', totalPaginas: 223 },
@@ -336,7 +335,31 @@ const Api = (() => {
         .filter((p) => p.usuarioId === usuarioId)
         .map((p) => armarLectura(p, datos.sesiones));
     }
-    return pedir('GET', `/usuarios/${usuarioId}/lecturas`);
+    // Pido las sesiones de todas las lecturas al mismo tiempo
+    const progresos = await pedir('GET', `/usuarios/${usuarioId}/progresos`);
+    return Promise.all(progresos.map(async (p) => {
+      const sesiones = await pedir('GET', `/usuarios/${usuarioId}/progresos/${p.id}/sesiones`);
+      return {
+        progresoId: p.id,
+        usuarioId,
+        titulo: p.titulo,
+        tipo: nombreTipo(p.tipo),
+        saga: p.saga,
+        volumen: p.volumen,
+        editorial: p.editorial,
+        fechaEdicion: null,
+        totalPaginas: p.totalPaginas,
+        formato: p.formato,
+        estado: p.estado,
+        fechaInicio: p.fechaInicio,
+        fechaFin: p.fechaFin,
+        calificacion: p.calificacion,
+        paginasLeidas: p.paginasLeidas || 0,
+        minutosTotales: p.minutosTotales || 0,
+        porcentajeLeido: Math.min(100, Math.round(Number(p.porcentajeLeido) || 0)),
+        sesiones: sesiones.map(({ progresoId, ...sesion }) => sesion),
+      };
+    }));
   }
 
   // En modo ejemplo no necesito el backend; si no, uso GET /formatos
@@ -344,7 +367,7 @@ const Api = (() => {
     if (MODO_EJEMPLO.lecturas) {
       return Object.entries(FORMATOS_EJEMPLO).map(([formatoId, nombre]) => ({ formatoId: Number(formatoId), nombre }));
     }
-    return pedir('GET', '/formatos');
+    return (await pedir('GET', '/formatos')).map(({ id, ...f }) => ({ ...f, formatoId: id }));
   }
 
   async function listarVersiones(libroId) {
@@ -352,7 +375,8 @@ const Api = (() => {
       await esperar(100);
       return todasLasVersiones().filter((v) => v.libroId === libroId).map(({ libroId: _, ...v }) => v);
     }
-    return pedir('GET', `/libros/${libroId}/versiones`, undefined, { 404: MENSAJES.libroNoEncontrado });
+    return (await pedir('GET', `/libros/${libroId}/versiones`, undefined, { 404: MENSAJES.libroNoEncontrado }))
+      .map(({ id, libroId: _, ...v }) => ({ ...v, versionId: id }));
   }
 
   async function empezarLectura(usuarioId, versionId, formatoId) {
@@ -376,13 +400,12 @@ const Api = (() => {
       guardarDatosLecturas(datos);
       return armarLectura(nuevo, datos.sesiones);
     }
-    return pedir('POST', `/usuarios/${usuarioId}/lecturas`, { versionId, formatoId }, {
+    return pedir('POST', `/usuarios/${usuarioId}/progresos`, { versionId, formatoId }, {
       400: MENSAJES.faltanDatosLectura,
-      409: MENSAJES.lecturaYaIniciada,
     });
   }
 
-  async function cambiarEstadoLectura(progresoId, estado, calificacion = null) {
+  async function cambiarEstadoLectura(usuarioId, progresoId, estado, calificacion = null) {
     if (MODO_EJEMPLO.lecturas) {
       await esperar(200);
       const datos = leerDatosLecturas();
@@ -400,13 +423,13 @@ const Api = (() => {
       guardarDatosLecturas(datos);
       return armarLectura(progreso, datos.sesiones);
     }
-    return pedir('PATCH', `/lecturas/${progresoId}`, { estado, calificacion }, {
+    return pedir('PATCH', `/usuarios/${usuarioId}/progresos/${progresoId}`, { estado, calificacion }, {
       400: MENSAJES.calificacionInvalida,
       404: MENSAJES.lecturaNoEncontrada,
     });
   }
 
-  async function registrarSesion(progresoId, sesion) {
+  async function registrarSesion(usuarioId, progresoId, sesion) {
     if (MODO_EJEMPLO.lecturas) {
       await esperar(250);
       const datos = leerDatosLecturas();
@@ -424,15 +447,14 @@ const Api = (() => {
       guardarDatosLecturas(datos);
       return armarLectura(progreso, datos.sesiones);
     }
-    return pedir('POST', `/lecturas/${progresoId}/sesiones`, sesion, {
+    return pedir('POST', `/usuarios/${usuarioId}/progresos/${progresoId}/sesiones`, sesion, {
       400: MENSAJES.paginasInvalidas,
       404: MENSAJES.lecturaNoEncontrada,
-      409: MENSAJES.lecturaNoIniciada,
     });
   }
 
   // Estadísticas
-  // GET /usuarios/{id}/paginas-por-mes → filas de vw_paginas_por_mes
+  // GET /usuarios/{id}/estadisticas/mensual → filas de vw_paginas_por_mes
   async function paginasPorMes(usuarioId) {
     if (MODO_EJEMPLO.lecturas) {
       await esperar(150);
@@ -454,7 +476,13 @@ const Api = (() => {
         .map(({ libros, ...g }) => ({ ...g, librosDistintos: libros.size }))
         .sort((a, b) => a.anio - b.anio || a.mes - b.mes);
     }
-    return pedir('GET', `/usuarios/${usuarioId}/paginas-por-mes`);
+    return (await pedir('GET', `/usuarios/${usuarioId}/estadisticas/mensual`)).map((m) => ({
+      ...m,
+      numSesiones: m.numSesiones || 0,
+      librosDistintos: m.librosDistintos || 0,
+      paginasLeidas: m.paginasLeidas || 0,
+      minutosTotales: m.minutosTotales || 0,
+    }));
   }
 
   // Tipos y géneros de datos.sql
@@ -498,12 +526,8 @@ const Api = (() => {
       await esperar(100);
       return leerAutoria().autores.find((a) => a.alias === usuario.nombreUsuario) || null;
     }
-    try {
-      return await pedir('GET', `/usuarios/${usuario.usuarioId}/autor`);
-    } catch (e) {
-      if (e.estado === 404) return null;
-      throw e;
-    }
+    const autor = (await pedir('GET', '/autores')).find((a) => a.alias === usuario.nombreUsuario);
+    return autor ? aAutor(autor) : null;
   }
 
   async function volverseAutor(usuario, { nombre, apellidos }) {
@@ -523,10 +547,9 @@ const Api = (() => {
       guardarAutoria(datos);
       return autor;
     }
-    return pedir('POST', `/usuarios/${usuario.usuarioId}/autor`, { nombre, apellidos }, {
+    return aAutor(await pedir('POST', '/autores', { nombre, apellidos: apellidos || null, alias: usuario.nombreUsuario }, {
       400: MENSAJES.faltanDatosAutor,
-      409: MENSAJES.yaEresAutor,
-    });
+    }));
   }
 
   async function opcionesLibro() {
@@ -534,7 +557,12 @@ const Api = (() => {
       return { tipos: TIPOS_EJEMPLO, generos: GENEROS_EJEMPLO, sagas: SAGAS_EJEMPLO.map(({ sagaId, nombre }) => ({ sagaId, nombre })) };
     }
     const [tipos, generos, sagas] = await Promise.all([pedir('GET', '/tipos'), pedir('GET', '/generos'), pedir('GET', '/sagas')]);
-    return { tipos, generos, sagas };
+    return {
+      tipos: tipos.map((t) => ({ tipoId: t.id, nombre: nombreTipo(t.nombre) }))
+        .sort((a, b) => ordenTipo(a.nombre) - ordenTipo(b.nombre)),
+      generos: generos.map((g) => ({ generoId: g.id, nombre: g.nombre })),
+      sagas: sagas.map((sg) => ({ sagaId: sg.id, nombre: sg.nombre })),
+    };
   }
 
   async function librosDeAutor(autorId) {
@@ -547,7 +575,18 @@ const Api = (() => {
         lectores: lectoresDe(l.libroId),
       }));
     }
-    return pedir('GET', `/autores/${autorId}/libros`);
+    return (await pedir('GET', `/autores/${autorId}/libros`)).map((l) => ({
+      libroId: l.id,
+      titulo: l.titulo,
+      fechaPublicacion: l.fechaPublicacion,
+      totalCapitulos: l.totalCapitulos,
+      tipo: nombreTipo(l.tipo),
+      saga: l.saga,
+      volumen: l.volumen,
+      generos: l.generos || [],
+      edicion: l.totalPaginas != null ? { editorial: l.editorial, totalPaginas: l.totalPaginas } : null,
+      lectores: l.lectores || 0,
+    }));
   }
 
   async function publicarLibro(autor, libro) {
@@ -596,10 +635,18 @@ const Api = (() => {
       guardarAutoria(datos);
       return { ...nuevo, edicion: version };
     }
-    return pedir('POST', `/autores/${autor.autorId}/libros`, libro, {
+    // POST /libros guarda en una transacción: libro, libro_autor, libro_genero y su primera version
+    const { edicion, ...datos } = libro;
+    return aLibro(await pedir('POST', '/libros', {
+      ...datos,
+      autorIds: [autor.autorId],
+      editorial: edicion.editorial,
+      fechaEdicion: edicion.fechaEdicion,
+      totalPaginas: edicion.totalPaginas,
+    }, {
       400: MENSAJES.faltanDatosLibro,
       409: MENSAJES.volumenRepetido,
-    });
+    }));
   }
 
   function lectoresDe(libroId) {
@@ -631,7 +678,7 @@ const Api = (() => {
       return { retirado: true };
     }
     return pedir('DELETE', `/autores/${autor.autorId}/libros/${libroId}`, undefined, {
-      404: MENSAJES.libroNoEncontrado,
+      404: MENSAJES.libroNoEsTuyo,
     });
   }
 
@@ -650,7 +697,7 @@ const Api = (() => {
       guardarAutoria(datos);
       return fila;
     }
-    return pedir('PATCH', `/autores/${autor.autorId}`, { nombre: alias }, { 400: MENSAJES.faltaAlias });
+    return aAutor(await pedir('PATCH', `/autores/${autor.autorId}`, { nombre: alias }, { 400: MENSAJES.faltaAlias }));
   }
 
   return {
@@ -695,20 +742,17 @@ const Api = (() => {
     },
 
     formatos: {
-      listar: () => pedir('GET', '/formatos'),
-      obtener: (id) => pedir('GET', `/formatos/${id}`),
+      listar: listarFormatosLectura,
     },
 
     listaPorLeer: {
-      listar: (usuarioId) => pedir('GET', `/usuarios/${usuarioId}/lista-por-leer`),
+      listar: (usuarioId) => pedir('GET', `/usuarios/${usuarioId}/lista-futura`),
       agregar: (usuarioId, libroId, prioridad) =>
-        pedir('POST', `/usuarios/${usuarioId}/lista-por-leer`, { libroId, prioridad }, {
-          400: MENSAJES.prioridadInvalida,
-          404: MENSAJES.libroNoEncontrado,
+        pedir('POST', `/usuarios/${usuarioId}/lista-futura`, { libroId, prioridad }, {
           409: MENSAJES.libroYaEnLista,
         }),
       quitar: (usuarioId, libroId) =>
-        pedir('DELETE', `/usuarios/${usuarioId}/lista-por-leer/${libroId}`, undefined, {
+        pedir('DELETE', `/usuarios/${usuarioId}/lista-futura/${libroId}`, undefined, {
           404: MENSAJES.libroNoEstabaEnLista,
         }),
     },

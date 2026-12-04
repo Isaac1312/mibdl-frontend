@@ -418,7 +418,9 @@
   }
 
   function dibujarFiltros() {
-    const tipos = ['Todos', ...new Set(librosCatalogo.map((libro) => libro.tipo))];
+    const ORDEN_TIPOS = ['Novela', 'Cómic', 'Manga', 'Ensayo'];
+    const posicion = (t) => (ORDEN_TIPOS.includes(t) ? ORDEN_TIPOS.indexOf(t) : ORDEN_TIPOS.length);
+    const tipos = ['Todos', ...[...new Set(librosCatalogo.map((libro) => libro.tipo))].sort((a, b) => posicion(a) - posicion(b))];
     const cuantos = (tipo) => (tipo === 'Todos' ? librosCatalogo.length : librosCatalogo.filter((l) => l.tipo === tipo).length);
     $('catalogo-filtros').replaceChildren(...tipos.map((tipo) => el('button', {
       type: 'button',
@@ -630,7 +632,7 @@
   function cambiarEstado(lectura, estado, mensaje, boton) {
     boton.disabled = true;
     protegido(async () => {
-      await Api.lecturas.cambiarEstado(lectura.progresoId, estado);
+      await Api.lecturas.cambiarEstado(usuarioActual.usuarioId, lectura.progresoId, estado);
       aviso(mensaje);
     }).finally(cargarLecturas);
   }
@@ -665,7 +667,8 @@
         el('span', { class: 'tarjeta-anio' }, l.formato)),
       el('h3', { class: 'tarjeta-titulo' }, l.titulo),
       el('p', { class: 'lectura-edicion' },
-        `${l.editorial}, ${(l.fechaEdicion || '').slice(0, 4)} · ${l.totalPaginas} págs`),
+        [l.editorial || 'Edición sin editorial', l.fechaEdicion ? l.fechaEdicion.slice(0, 4) : null,
+          l.totalPaginas ? `${l.totalPaginas} págs` : null].filter(Boolean).join(' · ')),
       el('div', { class: 'lectura-progreso' },
         el('div', { class: 'progreso', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(l.porcentajeLeido) },
           el('span', { style: `width: ${l.porcentajeLeido}%` })),
@@ -747,12 +750,14 @@
 
     conBotonOcupado(e.target, 'Guardando…', async () => {
       try {
-        const actualizada = await Api.lecturas.registrarSesion(l.progresoId, sesion);
+        await Api.lecturas.registrarSesion(usuarioActual.usuarioId, l.progresoId, sesion);
         $('dialogo-sesion').close();
         aviso('Sesión guardada.');
         await cargarLecturas();
         // Si llegó a la última página, ofrezco marcarlo como terminado
-        if (sesion.paginaFin >= actualizada.totalPaginas) abrirDialogoTerminar(actualizada, true);
+        if (sesion.paginaFin >= l.totalPaginas) {
+          abrirDialogoTerminar(lecturas.find((x) => x.progresoId === l.progresoId) || l, true);
+        }
       } catch (err) {
         error.textContent = err.message || Api.mensajes.general;
       }
@@ -815,7 +820,7 @@
     }
     conBotonOcupado(e.target, 'Guardando…', async () => {
       try {
-        await Api.lecturas.cambiarEstado(l.progresoId, 'terminado', estrellasTerminar.valor);
+        await Api.lecturas.cambiarEstado(usuarioActual.usuarioId, l.progresoId, 'terminado', estrellasTerminar.valor);
         $('dialogo-terminar').close();
         aviso(`¡Terminaste ${l.titulo}!`);
         await cargarLecturas();
@@ -854,6 +859,10 @@
     const titulo = $('empezar-libro').options[$('empezar-libro').selectedIndex]?.text || '';
     if (!versionId || !formatoId) {
       $('empezar-error').textContent = Api.mensajes.faltanDatosLectura;
+      return;
+    }
+    if (lecturas.some((l) => l.titulo === titulo && ['leyendo', 'pausado'].includes(l.estado))) {
+      $('empezar-error').textContent = Api.mensajes.lecturaYaIniciada;
       return;
     }
     conBotonOcupado(e.target, 'Empezando…', async () => {
@@ -897,8 +906,8 @@
 
       dibujarBarras($('estad-formatos'), contar(lecturasUsuario.map((l) => l.formato)));
       // Géneros de cada libro leído (los suyos + los de su saga)
-      const generosDe = new Map(libros.map((l) => [l.libroId, l.generos || []]));
-      dibujarBarras($('estad-generos'), contar(lecturasUsuario.flatMap((l) => generosDe.get(l.libroId) || [])));
+      const generosDe = new Map(libros.map((l) => [l.titulo, l.generos || []]));
+      dibujarBarras($('estad-generos'), contar(lecturasUsuario.flatMap((l) => generosDe.get(l.titulo) || [])));
       $('estad-resumen').textContent = '';
     });
     if ($('estad-resumen').textContent === 'Cargando…') $('estad-resumen').textContent = '';
