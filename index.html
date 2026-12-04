@@ -41,7 +41,8 @@
         <h2 class="acceso-subtitulo">Crear cuenta</h2>
         <div class="campo">
           <label for="reg-usuario">Nombre de usuario</label>
-          <input id="reg-usuario" autocomplete="username">
+          <input id="reg-usuario" autocomplete="username" maxlength="50">
+          <p id="reg-usuario-aviso" class="campo-aviso"></p>
         </div>
         <div class="fila">
           <div class="campo">
@@ -313,6 +314,10 @@
         <label for="empezar-formato">Formato</label>
         <select id="empezar-formato"></select>
       </div>
+      <div id="empezar-formato-nuevo-campo" class="campo hidden">
+        <label for="empezar-formato-nuevo">Nombre del formato nuevo</label>
+        <input id="empezar-formato-nuevo" maxlength="40" placeholder="Por ejemplo: Braille">
+      </div>
       <p id="empezar-error" class="acceso-error"></p>
       <div class="dialogo-botones">
         <button type="button" class="secundario" data-cerrar>Cancelar</button>
@@ -388,6 +393,17 @@
           <input id="publicar-volumen" type="number" min="1" step="1" disabled>
         </div>
       </div>
+      <div id="publicar-saga-nueva" class="hidden">
+        <div class="campo">
+          <label for="publicar-saga-nombre">Nombre de la saga</label>
+          <input id="publicar-saga-nombre" maxlength="120">
+        </div>
+        <div class="campo">
+          <label for="publicar-saga-descripcion">Descripción de la saga (opcional)</label>
+          <textarea id="publicar-saga-descripcion" rows="2"></textarea>
+        </div>
+        <p class="dialogo-ayuda saga-nueva-ayuda">La saga tendrá los mismos géneros que elegiste para el libro.</p>
+      </div>
 
       <p class="dialogo-seccion">Primera edición</p>
       <div class="fila">
@@ -440,6 +456,64 @@
       <div class="dialogo-botones">
         <button type="button" class="secundario" data-cerrar>Cancelar</button>
         <button type="submit" class="peligro">Quitar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: detalle de un libro -->
+  <dialog id="dialogo-detalle" class="dialogo" aria-labelledby="detalle-titulo">
+    <form id="form-detalle">
+      <h3 id="detalle-titulo">Detalle del libro</h3>
+      <p id="detalle-libro" class="dialogo-libro"></p>
+      <dl id="detalle-datos" class="detalle-datos"></dl>
+      <p class="dialogo-seccion">Ediciones</p>
+      <ul id="detalle-ediciones" class="detalle-ediciones"></ul>
+      <p id="detalle-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cerrar</button>
+        <button type="submit" id="detalle-agregar">Agregar a mi lista</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: agregar una edición a un libro publicado -->
+  <dialog id="dialogo-edicion" class="dialogo" aria-labelledby="edicion-titulo">
+    <form id="form-edicion" novalidate>
+      <h3 id="edicion-titulo">Agregar edición</h3>
+      <p id="edicion-libro" class="dialogo-libro"></p>
+      <p class="dialogo-ayuda">Otra edición del mismo libro, con otra editorial, otra fecha u otro número de páginas.</p>
+      <div class="campo">
+        <label for="edicion-editorial">Editorial (opcional)</label>
+        <input id="edicion-editorial" maxlength="100">
+      </div>
+      <div class="fila">
+        <div class="campo">
+          <label for="edicion-fecha">Fecha de la edición</label>
+          <input id="edicion-fecha" type="date">
+        </div>
+        <div class="campo">
+          <label for="edicion-paginas">Páginas</label>
+          <input id="edicion-paginas" type="number" min="1" step="1">
+        </div>
+      </div>
+      <p id="edicion-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit">Agregar edición</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ventanita: eliminar una lectura -->
+  <dialog id="dialogo-eliminar-lectura" class="dialogo" aria-labelledby="eliminar-lectura-titulo">
+    <form id="form-eliminar-lectura">
+      <h3 id="eliminar-lectura-titulo">Eliminar lectura</h3>
+      <p id="eliminar-lectura-nombre" class="dialogo-libro"></p>
+      <p id="eliminar-lectura-ayuda" class="dialogo-ayuda"></p>
+      <p id="eliminar-lectura-error" class="acceso-error"></p>
+      <div class="dialogo-botones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="peligro">Eliminar</button>
       </div>
     </form>
   </dialog>

@@ -14,6 +14,7 @@ const Api = (() => {
     credenciales: 'Usuario o contraseña incorrectos.',
     faltanCredenciales: 'Escribe tu usuario y tu contraseña.',
     usuarioYaExiste: 'Ese nombre de usuario o correo ya está en uso.',
+    nombreUsuarioOcupado: 'Ese nombre de usuario ya está en uso.',
     faltanCamposRegistro: 'Completa todos los campos para crear tu cuenta.',
     correoInvalido: 'Escribe un correo válido.',
     sesionExpirada: 'Tu sesión expiró. Vuelve a iniciar sesión.',
@@ -37,6 +38,8 @@ const Api = (() => {
     paginaFueraDeRango: 'Esa página no existe en esta edición.',
     minutosInvalidos: 'Los minutos deben ser mayores que 0.',
     faltaCalificacion: 'Elige una calificación de 1 a 5 estrellas.',
+    faltaNombreFormato: 'Escribe el nombre del formato.',
+    formatoRepetido: 'Ese formato ya existe.',
 
     // Autores
     yaEresAutor: 'Ya eres autor.',
@@ -52,6 +55,8 @@ const Api = (() => {
     libroYaPublicado: 'Ya publicaste un libro con ese título.',
     faltaAlias: 'Escribe tu alias de autor.',
     libroNoEsTuyo: 'Solo puedes quitar los libros que publicaste.',
+    faltaNombreSaga: 'Escribe el nombre de la saga.',
+    faltanPaginasEdicion: 'Escribe cuántas páginas tiene la edición.',
   };
 
   // Mensaje según el código HTTP cuando la llamada no trae uno propio
@@ -700,6 +705,59 @@ const Api = (() => {
     return aAutor(await pedir('PATCH', `/autores/${autor.autorId}`, { nombre: alias }, { 400: MENSAJES.faltaAlias }));
   }
 
+  // Registro: si GET /usuarios/byusername/{nombre} da 404, el nombre está libre
+  async function nombreUsuarioOcupado(nombreUsuario) {
+    try {
+      await pedir('GET', `/usuarios/byusername/${encodeURIComponent(nombreUsuario)}`);
+      return true;
+    } catch (e) {
+      if (e.estado === 404) return false;
+      throw e;
+    }
+  }
+
+  // Pido otra vez los datos del usuario de la sesión guardada
+  async function obtenerUsuario(usuarioId) {
+    return aUsuario(await pedir('GET', `/usuarios/${usuarioId}`));
+  }
+
+  // Detalle de un libro del catálogo
+  async function obtenerLibro(libroId) {
+    return aLibro(await pedir('GET', `/libros/${libroId}`, undefined, { 404: MENSAJES.libroNoEncontrado }));
+  }
+
+  async function crearFormato(nombre) {
+    const { id, ...f } = await pedir('POST', '/formatos', { nombre }, {
+      400: MENSAJES.faltaNombreFormato,
+      409: MENSAJES.formatoRepetido,
+    });
+    return { ...f, formatoId: id };
+  }
+
+  // POST /sagas guarda la saga y sus géneros (saga_genero) en una transacción
+  async function crearSaga({ nombre, descripcion, generoIds }) {
+    const { id, ...saga } = await pedir('POST', '/sagas', { nombre, descripcion, generoIds }, {
+      400: MENSAJES.faltaNombreSaga,
+    });
+    return { ...saga, sagaId: id };
+  }
+
+  // Otra edición (version) de un libro que ya publiqué
+  async function agregarEdicion(libroId, edicion) {
+    const { id, ...v } = await pedir('POST', `/libros/${libroId}/versiones`, edicion, {
+      400: MENSAJES.faltanPaginasEdicion,
+      404: MENSAJES.libroNoEncontrado,
+    });
+    return { ...v, versionId: id };
+  }
+
+  // Borra el progreso; sus sesiones se borran por el ON DELETE CASCADE
+  async function eliminarLectura(usuarioId, progresoId) {
+    await pedir('DELETE', `/usuarios/${usuarioId}/progresos/${progresoId}`, undefined, {
+      404: MENSAJES.lecturaNoEncontrada,
+    });
+  }
+
   return {
     alHacerPeticion,
     mensajes: MENSAJES,
@@ -708,14 +766,18 @@ const Api = (() => {
     auth: {
       login,
       registrar,
+      nombreOcupado: nombreUsuarioOcupado,
+      obtener: obtenerUsuario,
     },
 
     libros: {
       listar: listarLibros,
+      obtener: obtenerLibro,
     },
 
     sagas: {
       listar: listarSagas,
+      crear: crearSaga,
     },
 
     estadisticas: {
@@ -730,6 +792,7 @@ const Api = (() => {
       publicarLibro,
       quitarLibro,
       cambiarAlias,
+      agregarEdicion,
     },
 
     lecturas: {
@@ -739,10 +802,12 @@ const Api = (() => {
       empezar: empezarLectura,
       cambiarEstado: cambiarEstadoLectura,
       registrarSesion,
+      eliminar: eliminarLectura,
     },
 
     formatos: {
       listar: listarFormatosLectura,
+      crear: crearFormato,
     },
 
     listaPorLeer: {

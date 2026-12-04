@@ -38,6 +38,7 @@
     $('form-registro').classList.toggle('hidden', cual !== 'registro');
     $('login-error').textContent = '';
     $('registro-error').textContent = '';
+    $('reg-usuario-aviso').textContent = '';
   }
   $('ir-registro').addEventListener('click', (e) => { e.preventDefault(); mostrarFormulario('registro'); });
   $('ir-login').addEventListener('click', (e) => { e.preventDefault(); mostrarFormulario('login'); });
@@ -133,10 +134,15 @@
       error.textContent = Api.mensajes.correoInvalido;
       return;
     }
+    if ($('reg-usuario-aviso').classList.contains('error')) {
+      error.textContent = Api.mensajes.nombreUsuarioOcupado;
+      return;
+    }
     conBotonOcupado(e.target, 'Creando cuenta…', async () => {
       try {
         entrar(await Api.auth.registrar(datos));
         $('form-registro').reset();
+        $('reg-usuario-aviso').textContent = '';
         aviso('Tu cuenta está lista.');
       } catch (err) {
         error.textContent = err.message || Api.mensajes.general;
@@ -144,7 +150,27 @@
     });
   });
 
-  $('btn-salir').addEventListener('click', () => {
+  // Cuando termina de escribir el nombre de usuario, reviso si ya está ocupado
+  async function revisarNombreUsuario() {
+    const nombre = $('reg-usuario').value.trim();
+    const nota = $('reg-usuario-aviso');
+    nota.classList.remove('error');
+    nota.textContent = '';
+    if (!nombre) return;
+    try {
+      const ocupado = await Api.auth.nombreOcupado(nombre);
+      if ($('reg-usuario').value.trim() !== nombre) return;   // ya escribió otro
+      nota.textContent = ocupado ? Api.mensajes.nombreUsuarioOcupado : 'Ese nombre de usuario está libre.';
+      nota.classList.toggle('error', ocupado);
+    } catch { /* si falla, el registro igual avisa con el 409 */ }
+  }
+  $('reg-usuario').addEventListener('change', revisarNombreUsuario);
+  $('reg-usuario').addEventListener('input', () => {
+    $('reg-usuario-aviso').textContent = '';
+    $('reg-usuario-aviso').classList.remove('error');
+  });
+
+  function salir() {
     usuarioActual = null;
     autorActual = null;
     $('etiqueta-autor').classList.add('hidden');
@@ -154,7 +180,8 @@
     $('acceso').classList.remove('hidden');
     $('form-login').reset();
     mostrarFormulario('login');
-  });
+  }
+  $('btn-salir').addEventListener('click', salir);
 
   // Menú
 
@@ -465,14 +492,16 @@
       el('div', { class: 'tarjeta-arriba' },
         el('span', { class: 'etiqueta tarjeta-tipo' }, libro.tipo),
         el('span', { class: 'tarjeta-anio' }, (libro.fechaPublicacion || '').slice(0, 4))),
-      el('h3', { class: 'tarjeta-titulo' }, libro.titulo),
+      el('h3', { class: 'tarjeta-titulo' },
+        el('button', { type: 'button', class: 'titulo-boton', onclick: () => abrirDetalle(libro) }, libro.titulo)),
       el('p', { class: 'tarjeta-autores' }, (libro.autores || []).join(', ')),
       saga,
       el('div', { class: 'tarjeta-generos' }, (libro.generos || []).map((genero) => el('button', {
         type: 'button', class: 'etiqueta etiqueta-boton', title: `Ver libros de ${genero}`,
         onclick: () => filtrarPorGenero(genero),
       }, genero))),
-      el('div', { class: 'tarjeta-accion' }, accion));
+      el('div', { class: 'tarjeta-accion' }, accion,
+        el('button', { type: 'button', class: 'secundario', onclick: () => abrirDetalle(libro) }, 'Detalles')));
   }
 
   function dibujarInfoSaga(cantidad) {
@@ -550,6 +579,43 @@
         $('dialogo-error').textContent = err.message || Api.mensajes.general;
       }
     });
+  });
+
+  // Ventanita: detalle de un libro
+
+  let libroDetalle = null;
+
+  function abrirDetalle(libro) {
+    protegido(async () => {
+      const [detalle, versiones] = await Promise.all([
+        Api.libros.obtener(libro.libroId),
+        Api.lecturas.versiones(libro.libroId),
+      ]);
+      libroDetalle = detalle;
+      $('detalle-libro').textContent = detalle.titulo;
+      const datos = [
+        ['Tipo', detalle.tipo],
+        ['Autores', (detalle.autores || []).join(', ')],
+        ['Publicado', fechaCorta(detalle.fechaPublicacion)],
+        ['Saga', detalle.saga && (detalle.volumen ? `${detalle.saga} · Vol. ${detalle.volumen}` : detalle.saga)],
+        ['Capítulos', detalle.totalCapitulos],
+        ['Géneros', (detalle.generos || []).join(', ')],
+      ].filter(([, valor]) => valor);
+      $('detalle-datos').replaceChildren(...datos.flatMap(([nombre, valor]) => [el('dt', {}, nombre), el('dd', {}, String(valor))]));
+      $('detalle-ediciones').replaceChildren(...(versiones.length
+        ? versiones.map((v) => el('li', {}, [v.editorial || 'Sin editorial', (v.fechaEdicion || '').slice(0, 4),
+          `${v.totalPaginas} págs`].filter(Boolean).join(' · ')))
+        : [el('li', {}, 'Todavía no tiene ediciones.')]));
+      $('detalle-agregar').classList.toggle('hidden', enMiLista.has(detalle.libroId));
+      $('detalle-error').textContent = '';
+      $('dialogo-detalle').showModal();
+    });
+  }
+
+  $('form-detalle').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('dialogo-detalle').close();
+    abrirDialogoAgregar(libroDetalle);
   });
 
   // Todas las ventanitas se cierran con "Cancelar" o con un clic afuera
@@ -660,6 +726,7 @@
     } else if (l.estado === 'abandonado') {
       acciones.push(botonAccion('Retomar', (e) => cambiarEstado(l, 'leyendo', `Retomaste ${l.titulo}.`, e.target), ''));
     }
+    acciones.push(botonAccion('Eliminar', () => abrirDialogoEliminarLectura(l), 'secundario btn-dejar'));
 
     return el('article', { class: `libro-tarjeta lectura-tarjeta lectura-${l.estado}` },
       el('div', { class: 'tarjeta-arriba' },
@@ -700,6 +767,37 @@
     else if (filtroEstado === 'leyendo') vacio.textContent = 'No estás leyendo ningún libro ahora. Toca "Empezar un libro".';
     else vacio.textContent = 'No tienes lecturas en este estado.';
   }
+
+  // Ventanita: eliminar una lectura. Sus sesiones se borran con ella (ON DELETE CASCADE)
+
+  let lecturaAEliminar = null;
+
+  function abrirDialogoEliminarLectura(l) {
+    lecturaAEliminar = l;
+    const n = l.sesiones.length;
+    $('eliminar-lectura-nombre').textContent = l.titulo;
+    $('eliminar-lectura-ayuda').textContent = (n === 0
+      ? 'Se borrará esta lectura.'
+      : `Se borrará esta lectura y ${n === 1 ? 'su sesión' : `sus ${n} sesiones`}, y dejarán de contar en tus estadísticas.`)
+      + ' Esto no se puede deshacer.';
+    $('eliminar-lectura-error').textContent = '';
+    $('dialogo-eliminar-lectura').showModal();
+  }
+
+  $('form-eliminar-lectura').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const l = lecturaAEliminar;
+    conBotonOcupado(e.target, 'Eliminando…', async () => {
+      try {
+        await Api.lecturas.eliminar(usuarioActual.usuarioId, l.progresoId);
+        $('dialogo-eliminar-lectura').close();
+        aviso(`Eliminaste tu lectura de ${l.titulo}.`);
+        await cargarLecturas();
+      } catch (err) {
+        $('eliminar-lectura-error').textContent = err.message || Api.mensajes.general;
+      }
+    });
+  });
 
   // Ventanita: registrar sesión
 
@@ -842,7 +940,10 @@
   $('btn-empezar').addEventListener('click', () => protegido(async () => {
     const [libros, formatos] = await Promise.all([Api.libros.listar(), Api.lecturas.formatos()]);
     $('empezar-libro').replaceChildren(...libros.map((l) => el('option', { value: l.libroId }, l.titulo)));
-    $('empezar-formato').replaceChildren(...formatos.map((f) => el('option', { value: f.formatoId }, f.nombre)));
+    $('empezar-formato').replaceChildren(...formatos.map((f) => el('option', { value: f.formatoId }, f.nombre)),
+      el('option', { value: 'nuevo' }, '+ Otro formato'));
+    $('empezar-formato-nuevo').value = '';
+    $('empezar-formato-nuevo-campo').classList.add('hidden');
     await llenarVersiones();
     $('empezar-error').textContent = '';
     $('dialogo-empezar').showModal();
@@ -852,13 +953,25 @@
     llenarVersiones().catch((err) => { $('empezar-error').textContent = err.message || Api.mensajes.general; });
   });
 
+  $('empezar-formato').addEventListener('change', () => {
+    const nuevo = $('empezar-formato').value === 'nuevo';
+    $('empezar-formato-nuevo-campo').classList.toggle('hidden', !nuevo);
+    if (nuevo) $('empezar-formato-nuevo').focus();
+  });
+
   $('form-empezar').addEventListener('submit', (e) => {
     e.preventDefault();
     const versionId = Number($('empezar-version').value);
-    const formatoId = Number($('empezar-formato').value);
+    const formatoNuevo = $('empezar-formato').value === 'nuevo';
+    const nombreFormato = $('empezar-formato-nuevo').value.trim();
+    let formatoId = formatoNuevo ? null : Number($('empezar-formato').value);
     const titulo = $('empezar-libro').options[$('empezar-libro').selectedIndex]?.text || '';
-    if (!versionId || !formatoId) {
+    if (!versionId || (!formatoNuevo && !formatoId)) {
       $('empezar-error').textContent = Api.mensajes.faltanDatosLectura;
+      return;
+    }
+    if (formatoNuevo && !nombreFormato) {
+      $('empezar-error').textContent = Api.mensajes.faltaNombreFormato;
       return;
     }
     if (lecturas.some((l) => l.titulo === titulo && ['leyendo', 'pausado'].includes(l.estado))) {
@@ -867,6 +980,15 @@
     }
     conBotonOcupado(e.target, 'Empezando…', async () => {
       try {
+        if (formatoNuevo) {
+          const formato = await Api.formatos.crear(nombreFormato);
+          // Lo dejo elegido en la lista por si falla lo siguiente y vuelve a intentar
+          const select = $('empezar-formato');
+          select.insertBefore(el('option', { value: formato.formatoId }, formato.nombre), select.lastElementChild);
+          select.value = String(formato.formatoId);
+          $('empezar-formato-nuevo-campo').classList.add('hidden');
+          formatoId = formato.formatoId;
+        }
         await Api.lecturas.empezar(usuarioActual.usuarioId, versionId, formatoId);
         $('dialogo-empezar').close();
         aviso(`Empezaste ${titulo}. ¡Buena lectura!`);
@@ -1083,8 +1205,50 @@
         libro.lectores === 1 ? '1 persona lo está leyendo' : `${libro.lectores} personas lo están leyendo`) : [],
       el('div', { class: 'tarjeta-acciones-autor' },
         el('span', { class: 'en-lista' }, '✓ En el catálogo'),
+        el('button', { type: 'button', class: 'secundario', onclick: () => abrirDialogoEdicion(libro) }, 'Agregar edición'),
         el('button', { type: 'button', class: 'secundario btn-dejar', onclick: () => abrirDialogoQuitarLibro(libro) }, 'Quitar')));
   }
+
+  // Ventanita: agregar una edición a un libro publicado
+
+  let libroEdicion = null;
+
+  function abrirDialogoEdicion(libro) {
+    libroEdicion = libro;
+    $('edicion-libro').textContent = libro.titulo;
+    $('edicion-editorial').value = '';
+    $('edicion-paginas').value = '';
+    $('edicion-fecha').value = hoyTexto();
+    $('edicion-error').textContent = '';
+    $('dialogo-edicion').showModal();
+    $('edicion-editorial').focus();
+  }
+
+  $('form-edicion').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const error = $('edicion-error');
+    const libro = libroEdicion;
+    const paginas = $('edicion-paginas').value.trim();
+    const edicion = {
+      editorial: $('edicion-editorial').value.trim() || null,
+      fechaEdicion: $('edicion-fecha').value || null,
+      totalPaginas: paginas ? Number(paginas) : null,
+    };
+    error.textContent = '';
+    // Mismo CHECK de la tabla version: total_paginas > 0
+    if (edicion.totalPaginas == null) { error.textContent = Api.mensajes.faltanPaginasEdicion; return; }
+    if (!(edicion.totalPaginas > 0)) { error.textContent = Api.mensajes.paginasLibroInvalidas; return; }
+    conBotonOcupado(e.target, 'Guardando…', async () => {
+      try {
+        await Api.autores.agregarEdicion(libro.libroId, edicion);
+        $('dialogo-edicion').close();
+        aviso(`Agregaste una edición de ${libro.titulo}.`);
+        await cargarInicio();
+      } catch (err) {
+        error.textContent = err.message || Api.mensajes.general;
+      }
+    });
+  });
 
   // Ventanita: cambiar alias de autor
 
@@ -1199,7 +1363,11 @@
       const { tipos, generos, sagas } = await Api.autores.opcionesLibro();
       $('publicar-tipo').replaceChildren(...tipos.map((t) => el('option', { value: t.tipoId }, t.nombre)));
       $('publicar-saga').replaceChildren(el('option', { value: '' }, 'Sin saga'),
-        ...sagas.map((sg) => el('option', { value: sg.sagaId }, sg.nombre)));
+        ...sagas.map((sg) => el('option', { value: sg.sagaId }, sg.nombre)),
+        el('option', { value: 'nueva' }, '+ Nueva saga'));
+      $('publicar-saga-nueva').classList.add('hidden');
+      $('publicar-saga-nombre').value = '';
+      $('publicar-saga-descripcion').value = '';
 
       generosElegidos = new Set();
       $('publicar-generos').replaceChildren(...generos.map((g) => el('button', {
@@ -1228,9 +1396,11 @@
 
   // El volumen solo aplica si el libro es de una saga (CHECK de la tabla libro)
   $('publicar-saga').addEventListener('change', () => {
-    const sinSaga = !$('publicar-saga').value;
-    $('publicar-volumen').disabled = sinSaga;
-    if (sinSaga) $('publicar-volumen').value = '';
+    const valor = $('publicar-saga').value;
+    $('publicar-volumen').disabled = !valor;
+    if (!valor) $('publicar-volumen').value = '';
+    $('publicar-saga-nueva').classList.toggle('hidden', valor !== 'nueva');
+    if (valor === 'nueva') $('publicar-saga-nombre').focus();
   });
 
   $('form-publicar').addEventListener('submit', (e) => {
@@ -1238,6 +1408,7 @@
     const error = $('publicar-error');
     const texto = (id) => $(id).value.trim();
     const numeroOpcional = (id) => (texto(id) ? Number(texto(id)) : null);
+    const sagaNueva = $('publicar-saga').value === 'nueva';
     error.textContent = '';
 
     const libro = {
@@ -1245,7 +1416,7 @@
       tipoId: Number($('publicar-tipo').value),
       fechaPublicacion: texto('publicar-fecha') || null,
       totalCapitulos: numeroOpcional('publicar-capitulos'),
-      sagaId: numeroOpcional('publicar-saga'),
+      sagaId: sagaNueva ? null : numeroOpcional('publicar-saga'),
       volumen: numeroOpcional('publicar-volumen'),
       generoIds: [...generosElegidos],
       edicion: {
@@ -1259,9 +1430,24 @@
     if (libro.totalCapitulos != null && !(libro.totalCapitulos > 0)) { error.textContent = Api.mensajes.capitulosInvalidos; return; }
     if (!(libro.edicion.totalPaginas > 0)) { error.textContent = Api.mensajes.paginasLibroInvalidas; return; }
     if (libro.volumen != null && !(libro.volumen > 0)) { error.textContent = Api.mensajes.volumenInvalido; return; }
+    if (sagaNueva && !texto('publicar-saga-nombre')) { error.textContent = Api.mensajes.faltaNombreSaga; return; }
 
     conBotonOcupado(e.target, 'Publicando…', async () => {
       try {
+        if (sagaNueva) {
+          // La saga lleva los mismos géneros que elegí para el libro
+          const saga = await Api.sagas.crear({
+            nombre: texto('publicar-saga-nombre'),
+            descripcion: texto('publicar-saga-descripcion') || null,
+            generoIds: libro.generoIds,
+          });
+          // La dejo elegida en la lista por si falla la publicación y vuelve a intentar
+          const select = $('publicar-saga');
+          select.insertBefore(el('option', { value: saga.sagaId }, saga.nombre), select.lastElementChild);
+          select.value = String(saga.sagaId);
+          $('publicar-saga-nueva').classList.add('hidden');
+          libro.sagaId = saga.sagaId;
+        }
         const nuevo = await Api.autores.publicarLibro(autorActual, libro);
         $('dialogo-publicar').close();
         aviso(`Publicaste ${nuevo.titulo}. Ya está en el catálogo.`);
@@ -1291,5 +1477,19 @@
 
   // Al abrir la página, si hay una sesión guardada entro directo
   const sesionGuardada = leerSesion();
-  if (sesionGuardada && sesionGuardada.usuarioId) entrar(sesionGuardada);
+  if (sesionGuardada && sesionGuardada.usuarioId) {
+    entrar(sesionGuardada);
+    // Pido otra vez los datos del usuario (GET /usuarios/{id}); si ya no existe, cierro la sesión
+    Api.auth.obtener(sesionGuardada.usuarioId).then((usuario) => {
+      if (!usuarioActual || usuarioActual.usuarioId !== usuario.usuarioId) return;
+      usuarioActual = usuario;
+      guardarSesion(usuario);
+      $('usuario-actual').textContent = usuario.nombre || usuario.nombreUsuario;
+      $('inicio-nombre').textContent = usuario.nombre || usuario.nombreUsuario;
+    }).catch((err) => {
+      if (err.estado !== 404) return;
+      salir();
+      $('login-error').textContent = Api.mensajes.sesionExpirada;
+    });
+  }
 })();

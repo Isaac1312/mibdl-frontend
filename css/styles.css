@@ -776,6 +776,32 @@ th { color: var(--suave); font-weight: 400; }
 }
 .toast.error { background: rgba(80, 20, 28, 0.92); border-color: var(--error); color: #ffecec; }
 
+/* Aviso del nombre de usuario, detalle del libro y saga nueva */
+.campo-aviso { min-height: 1.2em; margin: 6px 0 0; font-size: 0.9rem; color: var(--suave); }
+.campo-aviso.error { color: var(--error); }
+textarea { resize: vertical; }
+.saga-nueva-ayuda { margin-top: -6px; }
+.libro-tarjeta .titulo-boton {
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: inherit;
+}
+.libro-tarjeta .titulo-boton:hover { box-shadow: none; transform: none; text-decoration: underline; text-underline-offset: 4px; }
+.tarjeta-accion { display: flex; gap: 8px; }
+.tarjeta-accion > * { flex: 1; }
+.tarjeta-accion button.secundario { flex: 0 0 auto; width: auto; }
+.tarjeta-acciones-autor { flex-wrap: wrap; }
+.detalle-datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 6px; }
+.detalle-datos dt { color: var(--suave); }
+.detalle-datos dd { margin: 0; }
+.detalle-ediciones { margin: 0; padding-left: 20px; }
+.detalle-ediciones li { margin: 4px 0; }
+
 /* Celular */
 @media (max-width: 600px) {
   main { padding: 18px; }
